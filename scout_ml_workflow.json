@@ -1,0 +1,384 @@
+{
+  "name": "Scout ML — Complete Pipeline (All 5 Models)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 8 1 * *" }]
+        }
+      },
+      "id": "n01",
+      "name": "Monthly Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [80, 280],
+      "typeVersion": 1.1,
+      "notes": "Runs automatically on the 1st of each month at 08:00"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scout-ml-pipeline",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "n02",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "position": [80, 440],
+      "typeVersion": 2,
+      "notes": "Manual trigger — POST to /webhook/scout-ml-pipeline"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:8000/health",
+        "options": { "timeout": 5000 }
+      },
+      "id": "n03",
+      "name": "GET /health",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [300, 360],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "Checks that the Scout ML API is running and all models are loaded"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-api-ok",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "n04",
+      "name": "API Available?",
+      "type": "n8n-nodes-base.if",
+      "position": [520, 360],
+      "typeVersion": 2,
+      "notes": "Routes to predictions if API is up, otherwise sends error alert"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/predict-camp-cost",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"libelle_saison\": \"2024-2025\",\n  \"nb_participants\": 30,\n  \"duree_jours\": 5,\n  \"type_camp_MOBILE\": 0,\n  \"type_camp_PREPARATOIRE\": 0,\n  \"type_camp_PRINTEMPS\": 1,\n  \"niveau_camp_Standard\": 1,\n  \"cout_nourriture\": 200,\n  \"cout_organisation\": 150,\n  \"cout_sante_securite\": 50,\n  \"cout_transport\": 100\n}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "n05",
+      "name": "POST /predict-camp-cost",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [740, 120],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "SVR model — predicts total camp cost in TND"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/predict-adherents",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"Nb_Chefs_Dispo\": 4,\n  \"Budget_par_Chef\": 450,\n  \"Budget_Alloue\": 1800\n}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "n06",
+      "name": "POST /predict-adherents",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [740, 280],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "Linear Regression (MLflow) — predicts number of adherents"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/predict-co2",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"year\": 2024,\n  \"month\": 6,\n  \"delegation\": 1,\n  \"location\": 1,\n  \"unit_id\": 1,\n  \"unit_type\": 1,\n  \"season\": 2,\n  \"activity_type\": 1,\n  \"payment_type\": 0,\n  \"nb_adherents\": 40,\n  \"nb_chefs\": 3,\n  \"nb_activities\": 10,\n  \"camps_count\": 1,\n  \"exchanges_count\": 0,\n  \"accommodation_nights\": 3,\n  \"participants\": 35,\n  \"sponsor_ratio\": 0.2,\n  \"weather_score\": 7.0,\n  \"budget\": 1500,\n  \"adherents_score\": 0.75,\n  \"chiefs_score\": 0.80,\n  \"budget_score\": 0.70,\n  \"participation_rate\": 0.85,\n  \"transport_km\": 50\n}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "n07",
+      "name": "POST /predict-co2",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [740, 440],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "Random Forest — predicts CO2 emissions in kg"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/predict",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"unite\": \"الكشافة\",\n  \"saison\": \"2024-2025\",\n  \"mois\": 4,\n  \"annee\": 2024,\n  \"nb_adherents\": 40,\n  \"nb_activities\": 10,\n  \"nb_camps\": 1,\n  \"nb_leaders\": 3,\n  \"nb_exchanges\": 0,\n  \"budget\": 1500,\n  \"budget_cible\": 1500,\n  \"engagement_rate\": 0.75,\n  \"participation_rate\": 0.85,\n  \"model\": \"random_forest\"\n}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "n08",
+      "name": "POST /predict-performance",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [740, 600],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "Rule-based scoring — returns High / Medium / Low unit performance"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/forecast",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"SARIMA\",\n  \"months\": 6\n}",
+        "options": { "timeout": 30000 }
+      },
+      "id": "n09",
+      "name": "POST /forecast SARIMA",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [740, 760],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "SARIMA time-series — 6-month participant forecast"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:8000/units/risk",
+        "options": { "timeout": 10000 }
+      },
+      "id": "n10",
+      "name": "GET /units/risk",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [740, 920],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "Returns units with Faible performance or low engagement rate"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aggregate results from all 5 model calls + units risk\nconst getResult = (nodeName) => {\n  try { return $node[nodeName].json; }\n  catch(e) { return { status: 'error', error: e.message }; }\n};\n\nconst campCost    = getResult('POST /predict-camp-cost');\nconst adherents   = getResult('POST /predict-adherents');\nconst co2         = getResult('POST /predict-co2');\nconst performance = getResult('POST /predict-performance');\nconst forecast    = getResult('POST /forecast SARIMA');\nconst unitsRisk   = getResult('GET /units/risk');\n\nconst allOk = [campCost, adherents, co2, performance, forecast, unitsRisk]\n  .every(r => r.status === 'success');\n\nconst summary = {\n  timestamp: new Date().toISOString(),\n  pipeline_status: allOk ? 'success' : 'partial',\n  results: {\n    camp_cost: {\n      status:     campCost.status,\n      prediction: campCost.prediction,\n      unit:       campCost.unit,\n      model:      campCost.model\n    },\n    adherents: {\n      status:     adherents.status,\n      prediction: adherents.prediction,\n      unit:       adherents.unit,\n      model:      adherents.model\n    },\n    co2_emission: {\n      status:    co2.status,\n      co2_kg:    co2.co2_kg,\n      niveau:    co2.niveau_co2,\n      conseil:   co2.conseil,\n      per_person: co2.co2_par_participant\n    },\n    performance: {\n      status:     performance.status,\n      result:     performance.predicted_performance,\n      confidence: performance.confidence,\n      score:      performance.score\n    },\n    forecast_sarima: {\n      status:       forecast.status,\n      model:        forecast.model,\n      months_ahead: forecast.months_ahead,\n      first_date:   forecast.forecast ? forecast.forecast[0].date : null,\n      first_value:  forecast.forecast ? forecast.forecast[0].predicted_participants : null\n    },\n    units_at_risk: {\n      status: unitsRisk.status,\n      total:  unitsRisk.total_at_risk,\n      units:  unitsRisk.at_risk_units\n    }\n  }\n};\n\nreturn [{ json: summary }];"
+      },
+      "id": "n11",
+      "name": "Aggregate All Results",
+      "type": "n8n-nodes-base.code",
+      "position": [980, 520],
+      "typeVersion": 2,
+      "notes": "Combines results from all 5 models + units-at-risk into a single summary object"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Save summary to a JSON file\nconst summary = $json;\nconst fs = require('fs');\nconst path = require('path');\n\nconst yyyymm = new Date().toISOString().slice(0, 7).replace('-', '');\nconst outputDir = path.join(process.cwd(), 'outputs', 'results');\nfs.mkdirSync(outputDir, { recursive: true });\n\n// Save JSON summary\nconst jsonFile = path.join(outputDir, `pipeline_${yyyymm}.json`);\nfs.writeFileSync(jsonFile, JSON.stringify(summary, null, 2), 'utf8');\n\n// Save CSV of forecast\nlet csvContent = 'model,date,predicted_participants\\n';\nconst f = $node['POST /forecast SARIMA'].json;\nif (f.forecast) {\n  f.forecast.forEach(row => {\n    csvContent += `${f.model},${row.date},${row.predicted_participants}\\n`;\n  });\n}\nconst csvFile = path.join(outputDir, `forecast_${yyyymm}.csv`);\nfs.writeFileSync(csvFile, csvContent, 'utf8');\n\nreturn [{ json: { ...summary, saved_to: jsonFile, csv_saved_to: csvFile } }];"
+      },
+      "id": "n12",
+      "name": "Save Results (JSON + CSV)",
+      "type": "n8n-nodes-base.code",
+      "position": [1200, 520],
+      "typeVersion": 2,
+      "notes": "Writes pipeline_YYYYMM.json and forecast_YYYYMM.csv to outputs/results/"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/retrain",
+        "options": { "timeout": 300000 }
+      },
+      "id": "n13",
+      "name": "POST /retrain",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1420, 520],
+      "typeVersion": 4.1,
+      "onError": "continueErrorOutput",
+      "notes": "Triggers monthly SARIMA retrain with latest data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-pipeline-ok",
+              "leftValue": "={{ $node['Aggregate All Results'].json.pipeline_status }}",
+              "rightValue": "success",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "n14",
+      "name": "Pipeline Success?",
+      "type": "n8n-nodes-base.if",
+      "position": [1640, 520],
+      "typeVersion": 2,
+      "notes": "Checks if all 5 models returned status: success"
+    },
+    {
+      "parameters": {
+        "fromEmail": "scout.ml@example.com",
+        "toEmail": "responsable@scouts.tn",
+        "subject": "Scout ML — Predictions {{ $now.format('MMMM YYYY') }} OK",
+        "text": "Bonjour,\n\nLe pipeline ML Scout a tourne avec succes.\n\nResultats du {{ $now.toISO() }} :\n\n  Camp Cost      : {{ $node['Aggregate All Results'].json.results.camp_cost.prediction }} TND\n  Adherents      : {{ $node['Aggregate All Results'].json.results.adherents.prediction }}\n  CO2 Emission   : {{ $node['Aggregate All Results'].json.results.co2_emission.co2_kg }} kg  ({{ $node['Aggregate All Results'].json.results.co2_emission.niveau }})\n  Performance    : {{ $node['Aggregate All Results'].json.results.performance.result }} ({{ $node['Aggregate All Results'].json.results.performance.confidence }})\n  Forecast SARIMA: {{ $node['Aggregate All Results'].json.results.forecast_sarima.months_ahead }} mois prevus\n  Unites a risque: {{ $node['Aggregate All Results'].json.results.units_at_risk.total }}\n\nFichiers sauvegardes dans outputs/results/\n\nCordialement,\nPipeline ML Automatise"
+      },
+      "id": "n15",
+      "name": "Email Success",
+      "type": "n8n-nodes-base.emailSend",
+      "position": [1860, 380],
+      "typeVersion": 2,
+      "notes": "Success email with all 5 model results"
+    },
+    {
+      "parameters": {
+        "channel": "#alerts-ml",
+        "text": "*Scout ML Pipeline OK* — {{ $now.format('MMMM YYYY') }}\n\n Camp Cost: `{{ $node['Aggregate All Results'].json.results.camp_cost.prediction }} TND`\n Adherents: `{{ $node['Aggregate All Results'].json.results.adherents.prediction }}`\n CO2: `{{ $node['Aggregate All Results'].json.results.co2_emission.co2_kg }} kg` {{ $node['Aggregate All Results'].json.results.co2_emission.niveau }}\n Performance: `{{ $node['Aggregate All Results'].json.results.performance.result }}`\n SARIMA: `{{ $node['Aggregate All Results'].json.results.forecast_sarima.months_ahead }} months`\n At-risk units: `{{ $node['Aggregate All Results'].json.results.units_at_risk.total }}`",
+        "otherOptions": {}
+      },
+      "id": "n16",
+      "name": "Slack Success",
+      "type": "n8n-nodes-base.slack",
+      "position": [1860, 540],
+      "typeVersion": 2.1,
+      "notes": "Slack summary with all model predictions"
+    },
+    {
+      "parameters": {
+        "fromEmail": "scout.ml@example.com",
+        "toEmail": "responsable@scouts.tn",
+        "subject": "ERREUR Scout ML Pipeline — {{ $now.format('MMMM YYYY') }}",
+        "text": "ERREUR dans le pipeline ML Scout.\n\nUn ou plusieurs modeles ont echoue.\nDetail: {{ JSON.stringify($node['Aggregate All Results'].json.results, null, 2) }}\n\nTimestamp: {{ $now.toISO() }}\n\nVerifiez les logs dans logs/api.log"
+      },
+      "id": "n17",
+      "name": "Email Error - Pipeline",
+      "type": "n8n-nodes-base.emailSend",
+      "position": [1860, 700],
+      "typeVersion": 2,
+      "notes": "Error alert when one or more models failed"
+    },
+    {
+      "parameters": {
+        "channel": "#alerts-ml",
+        "text": "*Scout ML Pipeline ERROR* — {{ $now.format('MMMM YYYY') }}\nUn ou plusieurs modeles ont echoue. Consultez logs/api.log\nTimestamp: {{ $now.toISO() }}",
+        "otherOptions": {}
+      },
+      "id": "n18",
+      "name": "Slack Error - Pipeline",
+      "type": "n8n-nodes-base.slack",
+      "position": [1860, 860],
+      "typeVersion": 2.1,
+      "notes": "Slack error notification"
+    },
+    {
+      "parameters": {
+        "fromEmail": "scout.ml@example.com",
+        "toEmail": "responsable@scouts.tn",
+        "subject": "ERREUR Scout ML — API Indisponible {{ $now.format('MMMM YYYY') }}",
+        "text": "L'API Scout ML (port 8000) est inaccessible.\n\nTimestamp: {{ $now.toISO() }}\n\nAction: demarrez l'API avec:\n  uvicorn app:app --host 0.0.0.0 --port 8000\n  ou: docker-compose up"
+      },
+      "id": "n19",
+      "name": "Email Error - API Down",
+      "type": "n8n-nodes-base.emailSend",
+      "position": [740, 1100],
+      "typeVersion": 2,
+      "notes": "Alert when health check fails — API is not running"
+    },
+    {
+      "parameters": {
+        "channel": "#alerts-ml",
+        "text": "*Scout ML API DOWN* — {{ $now.format('MMMM YYYY') }}\nL'API (port 8000) ne repond pas. Demarrez: `uvicorn app:app --port 8000`\nTimestamp: {{ $now.toISO() }}",
+        "otherOptions": {}
+      },
+      "id": "n20",
+      "name": "Slack Error - API Down",
+      "type": "n8n-nodes-base.slack",
+      "position": [740, 1260],
+      "typeVersion": 2.1,
+      "notes": "Slack alert when API is unreachable"
+    }
+  ],
+  "connections": {
+    "Monthly Trigger": {
+      "main": [[{ "node": "GET /health", "type": "main", "index": 0 }]]
+    },
+    "Webhook Trigger": {
+      "main": [[{ "node": "GET /health", "type": "main", "index": 0 }]]
+    },
+    "GET /health": {
+      "main": [[{ "node": "API Available?", "type": "main", "index": 0 }]]
+    },
+    "API Available?": {
+      "main": [
+        [{ "node": "POST /predict-camp-cost", "type": "main", "index": 0 }],
+        [
+          { "node": "Email Error - API Down", "type": "main", "index": 0 },
+          { "node": "Slack Error - API Down", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "POST /predict-camp-cost": {
+      "main": [[{ "node": "POST /predict-adherents", "type": "main", "index": 0 }]]
+    },
+    "POST /predict-adherents": {
+      "main": [[{ "node": "POST /predict-co2", "type": "main", "index": 0 }]]
+    },
+    "POST /predict-co2": {
+      "main": [[{ "node": "POST /predict-performance", "type": "main", "index": 0 }]]
+    },
+    "POST /predict-performance": {
+      "main": [[{ "node": "POST /forecast SARIMA", "type": "main", "index": 0 }]]
+    },
+    "POST /forecast SARIMA": {
+      "main": [[{ "node": "GET /units/risk", "type": "main", "index": 0 }]]
+    },
+    "GET /units/risk": {
+      "main": [[{ "node": "Aggregate All Results", "type": "main", "index": 0 }]]
+    },
+    "Aggregate All Results": {
+      "main": [[{ "node": "Save Results (JSON + CSV)", "type": "main", "index": 0 }]]
+    },
+    "Save Results (JSON + CSV)": {
+      "main": [[{ "node": "POST /retrain", "type": "main", "index": 0 }]]
+    },
+    "POST /retrain": {
+      "main": [[{ "node": "Pipeline Success?", "type": "main", "index": 0 }]]
+    },
+    "Pipeline Success?": {
+      "main": [
+        [
+          { "node": "Email Success", "type": "main", "index": 0 },
+          { "node": "Slack Success", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Email Error - Pipeline", "type": "main", "index": 0 },
+          { "node": "Slack Error - Pipeline", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "meta": {
+    "description": "Complete Scout ML pipeline — calls all 5 model endpoints (SVR camp cost, LinearReg adherents, RandomForest CO2, performance scoring, SARIMA forecast) + units-at-risk. Saves results as JSON + CSV. Triggers monthly retraining. Notifies via Email + Slack.",
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "versionId": "2.0.0",
+  "tags": [
+    { "name": "ML", "createdAt": "2025-01-01" },
+    { "name": "Scouts", "createdAt": "2025-01-01" },
+    { "name": "Automation", "createdAt": "2025-01-01" },
+    { "name": "All Models", "createdAt": "2025-01-01" }
+  ]
+}

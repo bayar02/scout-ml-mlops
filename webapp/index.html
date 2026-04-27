@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scout Tunisia — ML Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a5f 0%, #2d6a4f 100%);
+      padding: 24px 40px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+    }
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+    header p  { font-size: .85rem; opacity: .75; margin-top: 2px; }
+    .badge {
+      background: #22c55e;
+      color: #fff;
+      font-size: .7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .badge.red  { background: #ef4444; }
+    .badge.yel  { background: #f59e0b; }
+
+    main {
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+
+    .card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 24px;
+      border: 1px solid #334155;
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    label { display: block; font-size: .82rem; color: #94a3b8; margin-bottom: 4px; margin-top: 12px; }
+    input, select {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: .9rem;
+    }
+    input:focus, select:focus { outline: 2px solid #3b82f6; border-color: transparent; }
+
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      background: #3b82f6;
+      color: #fff;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    button:hover { background: #2563eb; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+
+    .result {
+      margin-top: 16px;
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 14px;
+      font-size: .88rem;
+      min-height: 52px;
+      border: 1px solid #334155;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: none;
+    }
+    .result.show { display: block; }
+    .result.ok   { border-color: #22c55e; color: #86efac; }
+    .result.err  { border-color: #ef4444; color: #fca5a5; }
+
+    .big-number {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .health-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .health-item {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: .82rem;
+      border: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot.green { background: #22c55e; }
+    .dot.red   { background: #ef4444; }
+
+    footer {
+      text-align: center;
+      padding: 32px;
+      font-size: .78rem;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Scout Tunisia — ML Dashboard <span class="badge" id="api-status-badge">Checking…</span></h1>
+    <p>Connected to Scout ML API on <code>http://localhost:8000</code></p>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── API Health ─────────────────────────────────────────── -->
+  <div class="card">
+    <h2>API Health</h2>
+    <div class="health-grid" id="health-grid">
+      <div class="health-item">Checking…</div>
+    </div>
+    <button onclick="checkHealth()">Refresh Status</button>
+  </div>
+
+  <!-- ── Camp Cost Prediction ───────────────────────────────── -->
+  <div class="card">
+    <h2>Camp Cost Prediction (SVR)</h2>
+    <label>Season</label>
+    <input id="cc-season" value="2024-2025" />
+    <label>Participants</label>
+    <input id="cc-participants" type="number" value="30" />
+    <label>Duration (days)</label>
+    <input id="cc-duration" type="number" value="5" />
+    <label>Food Cost (TND)</label>
+    <input id="cc-food" type="number" value="200" />
+    <label>Transport Cost (TND)</label>
+    <input id="cc-transport" type="number" value="100" />
+    <button onclick="predictCampCost()">Predict Camp Cost</button>
+    <div class="result" id="cc-result"></div>
+  </div>
+
+  <!-- ── Adherents Prediction ───────────────────────────────── -->
+  <div class="card">
+    <h2>Adherents Prediction (Linear Regression)</h2>
+    <label>Available Leaders (Nb_Chefs_Dispo)</label>
+    <input id="adh-chefs" type="number" value="4" />
+    <label>Budget per Leader (TND)</label>
+    <input id="adh-budget-chef" type="number" value="450" />
+    <label>Total Budget Allocated (TND)</label>
+    <input id="adh-budget" type="number" value="1800" />
+    <button onclick="predictAdherents()">Predict Adherents</button>
+    <div class="result" id="adh-result"></div>
+  </div>
+
+  <!-- ── CO2 Emission Prediction ────────────────────────────── -->
+  <div class="card">
+    <h2>CO2 Emission Prediction (Random Forest)</h2>
+    <label>Number of Activities</label>
+    <input id="co2-activities" type="number" value="10" />
+    <label>Transport Distance (km)</label>
+    <input id="co2-km" type="number" value="50" />
+    <label>Number of Participants</label>
+    <input id="co2-participants" type="number" value="35" />
+    <label>Number of Leaders</label>
+    <input id="co2-leaders" type="number" value="3" />
+    <label>Budget (TND)</label>
+    <input id="co2-budget" type="number" value="1500" />
+    <button onclick="predictCO2()">Predict CO2</button>
+    <div class="result" id="co2-result"></div>
+  </div>
+
+  <!-- ── Performance Prediction ─────────────────────────────── -->
+  <div class="card">
+    <h2>Unit Performance Prediction</h2>
+    <label>Unit Name</label>
+    <input id="perf-unite" value="الكشافة" />
+    <label>Number of Adherents</label>
+    <input id="perf-adherents" type="number" value="40" />
+    <label>Number of Activities</label>
+    <input id="perf-activities" type="number" value="10" />
+    <label>Number of Camps</label>
+    <input id="perf-camps" type="number" value="1" />
+    <label>Engagement Rate (0–1)</label>
+    <input id="perf-engagement" type="number" step="0.01" value="0.75" />
+    <label>Participation Rate (0–1)</label>
+    <input id="perf-participation" type="number" step="0.01" value="0.85" />
+    <button onclick="predictPerformance()">Predict Performance</button>
+    <div class="result" id="perf-result"></div>
+  </div>
+
+  <!-- ── Time Series Forecast ───────────────────────────────── -->
+  <div class="card">
+    <h2>Participants Forecast (SARIMA / Prophet)</h2>
+    <label>Model</label>
+    <select id="fc-model">
+      <option value="SARIMA">SARIMA</option>
+      <option value="Prophet">Prophet</option>
+      <option value="ARIMA">ARIMA</option>
+    </select>
+    <label>Months Ahead</label>
+    <input id="fc-months" type="number" value="6" min="1" max="24" />
+    <button onclick="getForecast()">Get Forecast</button>
+    <div class="result" id="fc-result"></div>
+  </div>
+
+</main>
+
+<footer>Scout Tunisia ML Dashboard &mdash; Scout ML API v2.0</footer>
+
+<script>
+const API = "http://localhost:8000";
+
+function show(id, msg, ok) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = "result show " + (ok ? "ok" : "err");
+}
+
+async function apiCall(path, method, body) {
+  const opts = { method, headers: { "Content-Type": "application/json" } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+async function checkHealth() {
+  const grid = document.getElementById("health-grid");
+  const badge = document.getElementById("api-status-badge");
+  try {
+    const data = await apiCall("/health", "GET");
+    const models = data.models || {};
+    grid.innerHTML = Object.entries(models).map(([k, v]) =>
+      `<div class="health-item">${k.replace(/_/g," ")} <div class="dot ${v?"green":"red"}"></div></div>`
+    ).join("");
+    badge.textContent = "Online";
+    badge.className = "badge";
+  } catch (e) {
+    grid.innerHTML = `<div class="health-item" style="color:#fca5a5">API unreachable: ${e.message}</div>`;
+    badge.textContent = "Offline";
+    badge.className = "badge red";
+  }
+}
+
+async function predictCampCost() {
+  const btn = event.target; btn.disabled = true; btn.textContent = "Predicting…";
+  try {
+    const data = await apiCall("/predict-camp-cost", "POST", {
+      libelle_saison:          document.getElementById("cc-season").value,
+      nb_participants:     +document.getElementById("cc-participants").value,
+      duree_jours:         +document.getElementById("cc-duration").value,
+      type_camp_MOBILE:        0,
+      type_camp_PREPARATOIRE:  0,
+      type_camp_PRINTEMPS:     1,
+      niveau_camp_Standard:    1,
+      cout_nourriture:     +document.getElementById("cc-food").value,
+      cout_organisation:       150,
+      cout_sante_securite:     50,
+      cout_transport:      +document.getElementById("cc-transport").value,
+    });
+    show("cc-result", `Predicted Camp Cost: ${data.prediction} TND\nModel: ${data.model}`, true);
+  } catch (e) { show("cc-result", "Error: " + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = "Predict Camp Cost"; }
+}
+
+async function predictAdherents() {
+  const btn = event.target; btn.disabled = true; btn.textContent = "Predicting…";
+  try {
+    const data = await apiCall("/predict-adherents", "POST", {
+      Nb_Chefs_Dispo:  +document.getElementById("adh-chefs").value,
+      Budget_par_Chef: +document.getElementById("adh-budget-chef").value,
+      Budget_Alloue:   +document.getElementById("adh-budget").value,
+    });
+    show("adh-result", `Predicted Adherents: ${data.prediction}\nModel: ${data.model}`, true);
+  } catch (e) { show("adh-result", "Error: " + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = "Predict Adherents"; }
+}
+
+async function predictCO2() {
+  const btn = event.target; btn.disabled = true; btn.textContent = "Predicting…";
+  try {
+    const participants = +document.getElementById("co2-participants").value;
+    const data = await apiCall("/predict-co2", "POST", {
+      year: 2024, month: 6, delegation: 1, location: 1,
+      unit_id: 1, unit_type: 1, season: 2, activity_type: 1, payment_type: 0,
+      nb_adherents:   participants,
+      nb_chefs:       +document.getElementById("co2-leaders").value,
+      nb_activities:  +document.getElementById("co2-activities").value,
+      camps_count: 1, exchanges_count: 0, accommodation_nights: 3,
+      participants:   participants,
+      sponsor_ratio: 0.2, weather_score: 7.0,
+      budget:         +document.getElementById("co2-budget").value,
+      adherents_score: 0.75, chiefs_score: 0.80, budget_score: 0.70,
+      participation_rate: 0.85,
+      transport_km:   +document.getElementById("co2-km").value,
+    });
+    show("co2-result",
+      `CO2 Emission: ${data.co2_kg} kg  ${data.niveau_co2}\nPer participant: ${data.co2_par_participant} kg\nAdvice: ${data.conseil}`,
+      true);
+  } catch (e) { show("co2-result", "Error: " + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = "Predict CO2"; }
+}
+
+async function predictPerformance() {
+  const btn = event.target; btn.disabled = true; btn.textContent = "Predicting…";
+  try {
+    const data = await apiCall("/predict", "POST", {
+      unite:              document.getElementById("perf-unite").value,
+      saison:             "2024-2025",
+      mois:               4,
+      annee:              2024,
+      nb_adherents:      +document.getElementById("perf-adherents").value,
+      nb_activities:     +document.getElementById("perf-activities").value,
+      nb_camps:          +document.getElementById("perf-camps").value,
+      nb_leaders:         3,
+      nb_exchanges:       0,
+      budget:             1500,
+      budget_cible:       1500,
+      engagement_rate:   +document.getElementById("perf-engagement").value,
+      participation_rate:+document.getElementById("perf-participation").value,
+      model:              "random_forest",
+    });
+    show("perf-result",
+      `Performance: ${data.predicted_performance}\nConfidence: ${(data.confidence*100).toFixed(0)}%\nScore: ${data.score}/8`,
+      true);
+  } catch (e) { show("perf-result", "Error: " + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = "Predict Performance"; }
+}
+
+async function getForecast() {
+  const btn = event.target; btn.disabled = true; btn.textContent = "Loading…";
+  try {
+    const data = await apiCall("/forecast", "POST", {
+      model:  document.getElementById("fc-model").value,
+      months: +document.getElementById("fc-months").value,
+    });
+    const rows = data.forecast.map(f => `  ${f.date}  →  ${f.predicted_participants} participants`).join("\n");
+    show("fc-result", `Model: ${data.model}\n${rows}`, true);
+  } catch (e) { show("fc-result", "Error: " + e.message, false); }
+  finally { btn.disabled = false; btn.textContent = "Get Forecast"; }
+}
+
+// Auto-check health on load
+checkHealth();
+</script>
+</body>
+</html>

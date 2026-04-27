@@ -1,0 +1,37 @@
+version: "3.9"
+
+services:
+
+  # ── MLflow Tracking Server ──────────────────────────────────
+  mlflow:
+    image: python:3.10-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: >
+      bash -c "pip install mlflow==3.11.1 --quiet &&
+               mlflow server
+                 --backend-store-uri sqlite:///mlflow.db
+                 --default-artifact-root ./mlruns
+                 --host 0.0.0.0
+                 --port 5000"
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Prediction API ──────────────────────────────────
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app           # mount project so models & db are shared
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - mlflow
+    restart: unless-stopped
