@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: scout-dashboards
+    folder: Scout ML
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

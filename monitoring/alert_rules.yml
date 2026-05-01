@@ -1,0 +1,57 @@
+groups:
+  - name: scout_ml_alerts
+    rules:
+
+      - alert: HighLatency
+        expr: scout_flask_latency_seconds_bucket{le="2.0"} < 0.95
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API latency detected"
+          description: "95th percentile latency exceeds 2 seconds"
+
+      - alert: HighErrorRate
+        expr: rate(scout_errors_total[5m]) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High error rate"
+          description: "Error rate exceeds 5% over the last 5 minutes"
+
+      - alert: DriftDetected
+        expr: increase(scout_drift_detections_total[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model drift detected"
+          description: "Drift detection triggered for {{ $labels.type }}"
+
+      - alert: ManyActiveAlerts
+        expr: scout_active_alerts_total > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Many unresolved alerts"
+          description: "There are {{ $value }} unresolved alerts in the system"
+
+      - alert: APIDown
+        expr: up{job="scout-ml-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "ML API is down"
+          description: "The Scout ML API (port 8000) is not responding"
+
+      - alert: FlaskDown
+        expr: up{job="scout-flask-backend"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Flask backend is down"
+          description: "The Flask backend (port 5001) is not responding"
