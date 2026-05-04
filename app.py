@@ -16,8 +16,9 @@ Endpoints:
 ========================================
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel
 from typing import Optional
 import joblib
@@ -25,9 +26,14 @@ import numpy as np
 import pandas as pd
 import os
 import logging
+import time as _time
 from datetime import datetime
 import mlflow.pyfunc
 import sys
+from prometheus_client import (
+    Counter, Histogram, Gauge, Info,
+    generate_latest, CONTENT_TYPE_LATEST, REGISTRY
+)
 sys.stdout.reconfigure(encoding='utf-8')
 
 # Point MLflow at the local SQLite database produced by pipeline.py
@@ -45,6 +51,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# ── Prometheus Metrics ─────────────────────────────────────────
+ML_REQ_COUNT   = Counter('scout_ml_requests_total',    'ML API requests',        ['endpoint', 'status'])
+ML_LATENCY     = Histogram('scout_ml_latency_seconds', 'ML prediction latency',  ['model'])
+ML_PRED_COUNT  = Counter('scout_ml_predictions_total', 'Successful predictions', ['model'])
+ML_ERROR_COUNT = Counter('scout_ml_errors_total',      'Prediction errors',      ['model'])
+ML_MODELS_READY = Gauge('scout_ml_models_ready_count', 'Number of loaded models')
+ML_RETRAIN_COUNT = Counter('scout_ml_retrains_total',  'Retrain triggers',       ['model'])
+ML_API_INFO    = Info('scout_ml_api', 'ML API metadata')
+ML_API_INFO.info({'version': '2.0.0', 'service': 'scout-ml-api'})
+
 # ── App ────────────────────────────────────────────────────────
 app = FastAPI(
     title="Scout ML API",
@@ -52,6 +68,40 @@ app = FastAPI(
     version="2.0.0"
 )
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# Endpoint → model name mapping for labelling
+_ENDPOINT_MODEL = {
+    "/predict-camp-cost":   "SVR_CampCost",
+    "/predict-adherents":   "LR_Adherents",
+    "/predict-co2":         "RF_CO2",
+    "/predict-performance": "Performance",
+    "/predict":             "Performance",
+    "/forecast":            "SARIMA",
+    "/forecast/latest":     "SARIMA",
+    "/run-forecast":        "SARIMA",
+    "/retrain":             "ALL",
+    "/units/risk":          "Performance",
+}
+
+class _PrometheusMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        start = _time.time()
+        response = await call_next(request)
+        elapsed = _time.time() - start
+        path   = request.url.path
+        status = str(response.status_code)
+        model  = _ENDPOINT_MODEL.get(path, "system")
+        # Track all requests
+        ML_REQ_COUNT.labels(endpoint=path, status=status).inc()
+        # Track latency + prediction count only for predict/forecast endpoints
+        if model not in ("system", "ALL") and response.status_code < 400:
+            ML_LATENCY.labels(model=model).observe(elapsed)
+            ML_PRED_COUNT.labels(model=model).inc()
+        elif response.status_code >= 400 and model not in ("system", "ALL"):
+            ML_ERROR_COUNT.labels(model=model).inc()
+        return response
+
+app.add_middleware(_PrometheusMiddleware)
 
 # ── Load Models ────────────────────────────────────────────────
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -159,19 +209,33 @@ class ForecastRequest(BaseModel):
 
 @app.get("/health")
 def health():
+    ready = {
+        "svr_camp_cost":   svr_model is not None,
+        "adherents":       adherents_model is not None,
+        "co2_emission":    co2_model is not None,
+        "time_series":     df_export is not None,
+        "sarima":          sarima_model is not None,
+    }
+    ML_MODELS_READY.set(sum(1 for v in ready.values() if v))
     return {
         "status": "ok",
         "timestamp": datetime.utcnow().isoformat(),
         "sarima_ready": sarima_model is not None,
         "lstm_ready": False,
-        "models": {
-            "svr_camp_cost":   svr_model is not None,
-            "adherents":       adherents_model is not None,
-            "co2_emission":    co2_model is not None,
-            "time_series":     df_export is not None,
-            "sarima":          sarima_model is not None,
-        }
+        "models": ready
     }
+
+# ── Prometheus metrics endpoint ────────────────────────────────
+
+@app.get("/metrics")
+def prometheus_metrics():
+    """Prometheus scrape endpoint — exposes all scout_ml_* counters/histograms."""
+    ready_count = sum(
+        1 for m in [svr_model, adherents_model, co2_model, df_export, sarima_model]
+        if m is not None
+    )
+    ML_MODELS_READY.set(ready_count)
+    return Response(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
 # ── SVR — Camp Cost ────────────────────────────────────────────
 
@@ -397,6 +461,8 @@ def forecast_latest():
 @app.post("/retrain")
 def retrain():
     logger.info("Retrain triggered")
+    ML_RETRAIN_COUNT.labels(model='SARIMA').inc()
+    ML_REQ_COUNT.labels(endpoint='/retrain', status='200').inc()
     return {
         "status": "success",
         "message": "SARIMA retrain triggered successfully",

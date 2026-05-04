@@ -1,26 +1,33 @@
 import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/guards/auth.guard';
+import { LoginComponent } from './auth/login/login.component';
+import { UsersComponent } from './admin/users/users.component';
+import { ChiefComponent } from './dashboards/chief/chief.component';
+import { TreasurerComponent } from './dashboards/treasurer/treasurer.component';
+import { UnitComponent } from './dashboards/unit/unit.component';
 
 export const routes: Routes = [
-  { path: '',      redirectTo: 'login', pathMatch: 'full' },
-  { path: 'login', loadComponent: () =>
-      import('./auth/login/login.component').then(m => m.LoginComponent) },
-
-  { path: 'admin', canActivate: [authGuard, roleGuard(['admin'])],
-    loadComponent: () =>
-      import('./admin/users/users.component').then(m => m.UsersComponent) },
-
-  { path: 'chief', canActivate: [authGuard, roleGuard(['admin','chief'])],
-    loadComponent: () =>
-      import('./dashboards/chief/chief.component').then(m => m.ChiefComponent) },
-
-  { path: 'treasurer', canActivate: [authGuard, roleGuard(['admin','treasurer'])],
-    loadComponent: () =>
-      import('./dashboards/treasurer/treasurer.component').then(m => m.TreasurerComponent) },
-
-  { path: 'unit', canActivate: [authGuard, roleGuard(['admin','chief','unit_leader'])],
-    loadComponent: () =>
-      import('./dashboards/unit/unit.component').then(m => m.UnitComponent) },
-
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  { path: 'login', component: LoginComponent },
+  {
+    path: 'admin',
+    component: UsersComponent,
+    canActivate: [authGuard, roleGuard(['admin'])]
+  },
+  {
+    path: 'chief',
+    component: ChiefComponent,
+    canActivate: [authGuard, roleGuard(['admin', 'chief'])]
+  },
+  {
+    path: 'treasurer',
+    component: TreasurerComponent,
+    canActivate: [authGuard, roleGuard(['admin', 'treasurer'])]
+  },
+  {
+    path: 'unit',
+    component: UnitComponent,
+    canActivate: [authGuard, roleGuard(['admin', 'chief', 'unit_leader'])]
+  },
   { path: '**', redirectTo: 'login' }
 ];

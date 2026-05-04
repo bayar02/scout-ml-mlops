@@ -1,0 +1,213 @@
+{
+  "__inputs": [],
+  "__requires": [],
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+
+    { "collapsed": false, "gridPos": {"h":1,"w":24,"x":0,"y":0},
+      "id": 100, "title": "🟢 Service Health", "type": "row" },
+
+    { "datasource": "Prometheus",
+      "fieldConfig": {"defaults":{"color":{"mode":"thresholds"},
+        "thresholds":{"mode":"absolute","steps":[{"color":"red","value":0},{"color":"green","value":1}]},
+        "mappings":[{"options":{"0":{"text":"DOWN"},"1":{"text":"UP"}},"type":"value"}]},"overrides":[]},
+      "gridPos": {"h":4,"w":4,"x":0,"y":1}, "id": 1, "title": "Flask Backend",
+      "options": {"reduceOptions":{"calcs":["last"]},"colorMode":"background"},
+      "targets": [{"expr":"up{job=\"scout-flask-backend\"}","legendFormat":"Flask","refId":"A"}],
+      "type": "stat" },
+
+    { "datasource": "Prometheus",
+      "fieldConfig": {"defaults":{"color":{"mode":"thresholds"},
+        "thresholds":{"mode":"absolute","steps":[{"color":"red","value":0},{"color":"green","value":1}]},
+        "mappings":[{"options":{"0":{"text":"DOWN"},"1":{"text":"UP"}},"type":"value"}]},"overrides":[]},
+      "gridPos": {"h":4,"w":4,"x":4,"y":1}, "id": 2, "title": "ML API",
+      "options": {"reduceOptions":{"calcs":["last"]},"colorMode":"background"},
+      "targets": [{"expr":"up{job=\"scout-ml-api\"}","legendFormat":"ML API","refId":"A"}],
+      "type": "stat" },
+
+    { "datasource": "Prometheus",
+      "fieldConfig": {"defaults":{"color":{"mode":"thresholds"},
+        "thresholds":{"mode":"absolute","steps":[
+          {"color":"green","value":0},{"color":"yellow","value":3},{"color":"red","value":6}
+        ]}},"overrides":[]},
+      "gridPos": {"h":4,"w":4,"x":8,"y":1}, "id": 3, "title": "Active Alerts",
+      "options": {"reduceOptions":{"calcs":["last"]},"colorMode":"background"},
+      "targets": [{"expr":"scout_active_alerts_total","legendFormat":"Alerts","refId":"A"}],
+      "type": "stat" },
+
+    { "datasource": "Prometheus",
+      "fieldConfig": {"defaults":{"color":{"mode":"thresholds"},
+        "thresholds":{"mode":"absolute","steps":[
+          {"color":"red","value":0},{"color":"yellow","value":3},{"color":"green","value":5}
+        ]},
+        "mappings":[{"options":{"5":{"text":"ALL READY"}},"type":"value"}]},"overrides":[]},
+      "gridPos": {"h":4,"w":4,"x":12,"y":1}, "id": 4, "title": "ML Models Ready",
+      "options": {"reduceOptions":{"calcs":["last"]},"colorMode":"background"},
+      "targets": [{"expr":"scout_ml_models_ready_count","legendFormat":"Models","refId":"A"}],
+      "type": "stat" },
+
+    { "datasource": "Prometheus",
+      "fieldConfig": {"defaults":{"color":{"mode":"thresholds"},
+        "thresholds":{"mode":"absolute","steps":[
+          {"color":"green","value":0},{"color":"yellow","value":5},{"color":"red","value":10}
+        ]}},"overrides":[]},
+      "gridPos": {"h":4,"w":4,"x":16,"y":1}, "id": 5, "title": "Active Users",
+      "options": {"reduceOptions":{"calcs":["last"]},"colorMode":"value"},
+      "targets": [{"expr":"scout_active_users_total","legendFormat":"Users","refId":"A"}],
+      "type": "stat" },
+
+    { "datasource": "Prometheus",
+      "fieldConfig": {"defaults":{"color":{"mode":"thresholds"},
+        "thresholds":{"mode":"absolute","steps":[
+          {"color":"green","value":0},{"color":"yellow","value":1}
+        ]},
+        "unit": "short"},"overrides":[]},
+      "gridPos": {"h":4,"w":4,"x":20,"y":1}, "id": 6, "title": "Total Drift Events",
+      "options": {"reduceOptions":{"calcs":["last"]},"colorMode":"background"},
+      "targets": [{"expr":"sum(scout_drift_detections_total)","legendFormat":"Drifts","refId":"A"}],
+      "type": "stat" },
+
+    { "collapsed": false, "gridPos": {"h":1,"w":24,"x":0,"y":5},
+      "id": 101, "title": "📈 Traffic — Request Volume", "type": "row" },
+
+    { "datasource": "Prometheus",
+      "description": "Rate of all Flask HTTP requests per second, broken down by method, endpoint and HTTP status. A spike = high traffic scenario. Red status codes (4xx/5xx) indicate errors.",
+      "fieldConfig": {"defaults":{"unit":"reqps","custom":{"lineWidth":2}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":0,"y":6}, "id": 10,
+      "title": "Flask — Request Rate (req/s)",
+      "targets": [
+        {"expr":"sum by (status)(rate(scout_flask_requests_total[1m]))","legendFormat":"HTTP {{status}}","refId":"A"},
+        {"expr":"sum by (endpoint)(rate(scout_flask_requests_total{method=\"POST\",status=\"200\"}[1m]))","legendFormat":"POST {{endpoint}}","refId":"B"}
+      ], "type": "timeseries" },
+
+    { "datasource": "Prometheus",
+      "description": "Rate of successful ML predictions per second per model. High traffic = more predictions. Zero = no activity.",
+      "fieldConfig": {"defaults":{"unit":"reqps","custom":{"lineWidth":2}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":12,"y":6}, "id": 11,
+      "title": "ML API — Prediction Rate by Model (req/s)",
+      "targets": [
+        {"expr":"rate(scout_ml_predictions_total[1m])","legendFormat":"{{model}}","refId":"A"}
+      ], "type": "timeseries" },
+
+    { "collapsed": false, "gridPos": {"h":1,"w":24,"x":0,"y":14},
+      "id": 102, "title": "⏱ Performance — Latency", "type": "row" },
+
+    { "datasource": "Prometheus",
+      "description": "P50 = median latency. P95 = 95% of requests are faster than this. A spike during high-traffic shows system stress. Baseline < 200ms.",
+      "fieldConfig": {"defaults":{"unit":"s","custom":{"lineWidth":2},
+        "thresholds":{"mode":"absolute","steps":[
+          {"color":"green","value":0},{"color":"yellow","value":0.5},{"color":"red","value":2}
+        ]}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":0,"y":15}, "id": 20,
+      "title": "Flask — Response Latency P50 / P95 (seconds)",
+      "targets": [
+        {"expr":"histogram_quantile(0.95, sum by (le)(rate(scout_flask_latency_seconds_bucket[5m])))","legendFormat":"P95","refId":"A"},
+        {"expr":"histogram_quantile(0.50, sum by (le)(rate(scout_flask_latency_seconds_bucket[5m])))","legendFormat":"P50","refId":"B"},
+        {"expr":"0.2","legendFormat":"Baseline (200ms)","refId":"C"}
+      ], "type": "timeseries" },
+
+    { "datasource": "Prometheus",
+      "description": "Prediction latency per ML model. SVR is fastest, SARIMA slowest. P95 > 2s triggers HighLatency alert.",
+      "fieldConfig": {"defaults":{"unit":"s","custom":{"lineWidth":2}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":12,"y":15}, "id": 21,
+      "title": "ML API — Prediction Latency per Model P50 / P95 (seconds)",
+      "targets": [
+        {"expr":"histogram_quantile(0.95, sum by (le,model)(rate(scout_ml_latency_seconds_bucket[5m])))","legendFormat":"P95 {{model}}","refId":"A"},
+        {"expr":"histogram_quantile(0.50, sum by (le,model)(rate(scout_ml_latency_seconds_bucket[5m])))","legendFormat":"P50 {{model}}","refId":"B"}
+      ], "type": "timeseries" },
+
+    { "collapsed": false, "gridPos": {"h":1,"w":24,"x":0,"y":23},
+      "id": 103, "title": "❌ Stability — Errors & Drift Detection", "type": "row" },
+
+    { "datasource": "Prometheus",
+      "description": "True HTTP error rate = (4xx+5xx requests) / (total requests). Baseline = 5%. Spikes appear during the 'errors' scenario. Threshold alert fires at >5%.",
+      "fieldConfig": {"defaults":{"unit":"percentunit","min":0,"max":1,
+        "thresholds":{"mode":"absolute","steps":[
+          {"color":"green","value":0},{"color":"yellow","value":0.05},{"color":"red","value":0.1}
+        ]},
+        "custom":{"lineWidth":2}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":0,"y":24}, "id": 30,
+      "title": "Error Rate — % of all requests (baseline 5%)",
+      "targets": [
+        {"expr":"sum(rate(scout_flask_requests_total{status=~\"[45]..\"}[5m])) / sum(rate(scout_flask_requests_total[5m]))","legendFormat":"HTTP Error Rate","refId":"A"},
+        {"expr":"0.05","legendFormat":"Baseline (5%)","refId":"B"}
+      ], "type": "timeseries" },
+
+    { "datasource": "Prometheus",
+      "description": "Number of drift detections per 2-minute window. A bar appears each time the drift-check endpoint detects: latency spike, accuracy drop, confidence drop, or high error rate.",
+      "fieldConfig": {"defaults":{"unit":"short","custom":{"lineWidth":2,"fillOpacity":30}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":12,"y":24}, "id": 31,
+      "title": "Drift Detections — Spikes per 2min (run drift scenario to trigger)",
+      "targets": [
+        {"expr":"increase(scout_drift_detections_total{type=\"accuracy\"}[2m])","legendFormat":"Accuracy drop","refId":"A"},
+        {"expr":"increase(scout_drift_detections_total{type=\"confidence\"}[2m])","legendFormat":"Confidence drop","refId":"B"},
+        {"expr":"increase(scout_drift_detections_total{type=\"latency\"}[2m])","legendFormat":"Latency spike","refId":"C"},
+        {"expr":"increase(scout_drift_detections_total{type=\"error_rate\"}[2m])","legendFormat":"Error rate spike","refId":"D"}
+      ], "type": "timeseries" },
+
+    { "collapsed": false, "gridPos": {"h":1,"w":24,"x":0,"y":32},
+      "id": 104, "title": "🤖 Model Health — Accuracy & Confidence", "type": "row" },
+
+    { "datasource": "Prometheus",
+      "description": "Current R² score of the last trained model vs the initial baseline (0.71). A drop > 5% triggers the AccuracyDrop drift alert.",
+      "fieldConfig": {"defaults":{"unit":"short","min":0,"max":1,
+        "thresholds":{"mode":"absolute","steps":[
+          {"color":"red","value":0},{"color":"yellow","value":0.65},{"color":"green","value":0.75}
+        ]},
+        "custom":{"lineWidth":2,"fillOpacity":10}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":0,"y":33}, "id": 40,
+      "title": "Model R² Score vs Baseline (drift simulation drops this)",
+      "targets": [
+        {"expr":"scout_model_r2_score{model!=\"__baseline__\"}","legendFormat":"Current R² — {{model}}","refId":"A"},
+        {"expr":"scout_model_r2_score{model=\"__baseline__\"}","legendFormat":"Baseline (0.71)","refId":"B"}
+      ], "type": "timeseries" },
+
+    { "datasource": "Prometheus",
+      "description": "Total cumulative predictions per ML model. Growing lines = healthy model usage. Used to detect if a model stops being called (possible outage).",
+      "fieldConfig": {"defaults":{"unit":"short","custom":{"lineWidth":2}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":12,"y":33}, "id": 41,
+      "title": "Total Predictions by Model (cumulative)",
+      "targets": [
+        {"expr":"scout_ml_predictions_total","legendFormat":"{{model}}","refId":"A"}
+      ], "type": "timeseries" },
+
+    { "collapsed": false, "gridPos": {"h":1,"w":24,"x":0,"y":41},
+      "id": 105, "title": "🗄️ Data Health — Freshness & Retraining", "type": "row" },
+
+    { "datasource": "Prometheus",
+      "description": "Total records in DB. Flat line = no new data ingested (stale data). Growing line = healthy data pipeline. Auto-retrain fires every 50 new records.",
+      "fieldConfig": {"defaults":{"unit":"short","custom":{"lineWidth":2,"fillOpacity":15}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":0,"y":42}, "id": 50,
+      "title": "DB Record Count — Activities & Budgets (data freshness)",
+      "targets": [
+        {"expr":"scout_db_activities_count","legendFormat":"Activities in DB","refId":"A"},
+        {"expr":"scout_db_budgets_count","legendFormat":"Budget records in DB","refId":"B"}
+      ], "type": "timeseries" },
+
+    { "datasource": "Prometheus",
+      "description": "Retrain events triggered by manual admin action or auto-trigger (every 50 new records). Each spike = model re-fitted on latest data.",
+      "fieldConfig": {"defaults":{"unit":"short","custom":{"lineWidth":2,"fillOpacity":20}},"overrides":[]},
+      "gridPos": {"h":8,"w":12,"x":12,"y":42}, "id": 51,
+      "title": "Retrain Events — Manual & Auto (cumulative)",
+      "targets": [
+        {"expr":"scout_ml_retrains_total","legendFormat":"ML API — {{model}}","refId":"A"},
+        {"expr":"scout_retrains_total","legendFormat":"Flask — {{trigger}}","refId":"B"}
+      ], "type": "timeseries" }
+
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "tags": ["scout", "ml", "monitoring", "s13"],
+  "templating": { "list": [] },
+  "time": { "from": "now-30m", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "ScoutVision — ML Monitoring (S13)",
+  "uid": "scout-ml-monitoring",
+  "version": 2
+}
