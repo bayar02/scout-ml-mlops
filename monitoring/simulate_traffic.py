@@ -5,12 +5,12 @@ Simulates 3 production incidents so every Grafana panel shows real data.
 
 USAGE
 -----
-  cd C:\Users\LENOVO\Desktop\integrated_flow
+  cd integrated_flow
   python monitoring/simulate_traffic.py --scenario high_traffic
   python monitoring/simulate_traffic.py --scenario errors
   python monitoring/simulate_traffic.py --scenario drift
   python monitoring/simulate_traffic.py --scenario retrain
-  python monitoring/simulate_traffic.py --scenario all        ← recommended
+  python monitoring/simulate_traffic.py --scenario all        (recommended)
 
 WHAT TO WATCH IN GRAFANA  (http://localhost:3001)
 --------------------------------------------------
