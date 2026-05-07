@@ -11,8 +11,9 @@ import { HttpClient } from '@angular/common/http';
   standalone: true,
   imports: [CommonModule, FormsModule, NavbarComponent],
   template: `
+    <div class="flex min-h-screen bg-gray-50">
     <app-navbar></app-navbar>
-    <div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="flex-1 ml-64 px-8 py-8 max-w-full">
 
       <!-- Unit selector for admin/chief -->
       <div *ngIf="canSwitchUnit && allUnits.length" class="mb-4">
@@ -573,6 +574,7 @@ import { HttpClient } from '@angular/common/http';
       <div *ngIf="!loading && !data" class="text-center py-20 text-gray-400">
         Failed to load dashboard data.
       </div>
+    </div>
     </div>
   `
 })

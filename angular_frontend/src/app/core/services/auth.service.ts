@@ -70,12 +70,8 @@ export class AuthService {
   }
 
   redirectByRole() {
-    const role = this.currentUser?.role;
-    if (role === 'admin') this.router.navigate(['/admin']);
-    else if (role === 'chief') this.router.navigate(['/chief']);
-    else if (role === 'treasurer') this.router.navigate(['/treasurer']);
-    else if (role === 'unit_leader') this.router.navigate(['/unit']);
-    else this.router.navigate(['/login']);
+    // Always redirect to welcome page — role-based quick access is shown there
+    this.router.navigate(['/welcome']);
   }
 
   isAuthenticated(): boolean {

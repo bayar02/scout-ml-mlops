@@ -9,8 +9,9 @@ import { ApiService } from '../../core/services/api.service';
   standalone: true,
   imports: [CommonModule, FormsModule, NavbarComponent],
   template: `
+    <div class="flex min-h-screen bg-gray-50">
     <app-navbar></app-navbar>
-    <div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="flex-1 ml-64 px-8 py-8 max-w-full">
 
       <div class="mb-6 flex items-center justify-between">
         <div>
@@ -391,6 +392,7 @@ import { ApiService } from '../../core/services/api.service';
         </div>
 
       </div><!-- end data -->
+    </div>
     </div>
   `
 })

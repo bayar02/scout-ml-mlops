@@ -5,10 +5,28 @@ import { UsersComponent } from './admin/users/users.component';
 import { ChiefComponent } from './dashboards/chief/chief.component';
 import { TreasurerComponent } from './dashboards/treasurer/treasurer.component';
 import { UnitComponent } from './dashboards/unit/unit.component';
+import { WelcomeComponent } from './pages/welcome/welcome.component';
+import { PredictionsComponent } from './pages/predictions/predictions.component';
+import { ReportsComponent } from './pages/reports/reports.component';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  { path: '', redirectTo: 'welcome', pathMatch: 'full' },
   { path: 'login', component: LoginComponent },
+  {
+    path: 'welcome',
+    component: WelcomeComponent,
+    canActivate: [authGuard]
+  },
+  {
+    path: 'predictions',
+    component: PredictionsComponent,
+    canActivate: [authGuard]
+  },
+  {
+    path: 'reports',
+    component: ReportsComponent,
+    canActivate: [authGuard]
+  },
   {
     path: 'admin',
     component: UsersComponent,
@@ -29,5 +47,5 @@ export const routes: Routes = [
     component: UnitComponent,
     canActivate: [authGuard, roleGuard(['admin', 'chief', 'unit_leader'])]
   },
-  { path: '**', redirectTo: 'login' }
+  { path: '**', redirectTo: 'welcome' }
 ];
